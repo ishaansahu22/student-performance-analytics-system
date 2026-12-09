@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Performance Analytics &amp; Management System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  <!-- Chart.js for interactive visualizations (falls back gracefully if offline) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-badge">SP</div>
+        <div>
+          <h1 class="brand-title">EduPulse</h1>
+          <p class="brand-subtitle">Academic Analytics</p>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Main Navigation">
+        <button class="nav-item active" data-section="dashboard">
+          <span class="nav-icon">&#9635;</span>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-section="students">
+          <span class="nav-icon">&#9787;</span>
+          <span>Students</span>
+        </button>
+        <button class="nav-item" data-section="courses">
+          <span class="nav-icon">&#9776;</span>
+          <span>Courses</span>
+        </button>
+        <button class="nav-item" data-section="marks">
+          <span class="nav-icon">&#9998;</span>
+          <span>Marks</span>
+        </button>
+        <button class="nav-item" data-section="analytics">
+          <span class="nav-icon">&#9650;</span>
+          <span>Analytics</span>
+        </button>
+        <button class="nav-item" data-section="reports">
+          <span class="nav-icon">&#9782;</span>
+          <span>Reports</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="db-pill" id="dbStatusBadge">
+          <span class="status-dot"></span>
+          <span id="dbStatusText">Checking DB...</span>
+        </div>
+        <p class="policy-note" id="gradingPolicyNote">Pass &ge; 40% &bull; Improv &lt; 50%</p>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle" aria-label="Toggle Menu">&#9776;</button>
+          <div>
+            <h2 class="page-title" id="pageTitle">Dashboard</h2>
+            <p class="page-subtitle" id="pageSubtitle">Overview of student enrollment, course scores, and academic standing</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary" id="refreshBtn" title="Reload current section">Refresh</button>
+        </div>
+      </header>
+
+      <!-- Global Loading & Notification Banner -->
+      <div id="loadingBar" class="loading-bar hidden" role="status" aria-live="polite">
+        <span class="spinner"></span>
+        <span>Loading data from database...</span>
+      </div>
+      <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+      <main class="content">
+        <!-- ==================== 1. DASHBOARD ==================== -->
+        <section id="section-dashboard" class="page-section active">
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <span class="kpi-label">Total Students</span>
+              <strong class="kpi-value" id="kpiTotalStudents">-</strong>
+              <span class="kpi-meta">Enrolled across departments</span>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label">Total Courses</span>
+              <strong class="kpi-value" id="kpiTotalCourses">-</strong>
+              <span class="kpi-meta">Active catalog subjects</span>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label">Average Marks</span>
+              <strong class="kpi-value" id="kpiAvgMarks">-</strong>
+              <span class="kpi-meta" id="kpiAssessmentsCount">Across all assessments</span>
+            </article>
+            <article class="kpi-card kpi-success">
+              <span class="kpi-label">Students Passing</span>
+              <strong class="kpi-value" id="kpiPassingStudents">-</strong>
+              <span class="kpi-meta">Meeting pass &amp; standing criteria</span>
+            </article>
+            <article class="kpi-card kpi-warning">
+              <span class="kpi-label">Needs Improvement</span>
+              <strong class="kpi-value" id="kpiNeedsImprovement">-</strong>
+              <span class="kpi-meta">Below threshold or failed a course</span>
+            </article>
+          </div>
+
+          <div class="charts-grid">
+            <article class="card">
+              <div class="card-header">
+                <h3>Course-Wise Average Performance (%)</h3>
+              </div>
+              <div class="chart-wrapper">
+                <canvas id="courseChart"></canvas>
+                <div id="courseChartFallback" class="fallback-chart hidden"></div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <h3>Grade Distribution</h3>
+              </div>
+              <div class="chart-wrapper">
+                <canvas id="gradeChart"></canvas>
+                <div id="gradeChartFallback" class="fallback-chart hidden"></div>
+              </div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header">
+              <h3>Top 5 Performing Students</h3>
+              <button class="btn btn-link" data-jump="analytics">View Full Analytics &rarr;</button>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Roll Number</th>
+                    <th>Student Name</th>
+                    <th>Department</th>
+                    <th>Semester</th>
+                    <th>Courses</th>
+                    <th>Average %</th>
+                    <th>Grade</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboardTopStudentsBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ==================== 2. STUDENTS ==================== -->
+        <section id="section-students" class="page-section">
+          <div class="toolbar card">
+            <div class="filters-row">
+              <input type="search" id="studentSearchInput" class="input" placeholder="Search by name, roll number, or email..." />
+              <select id="studentDeptFilter" class="input">
+                <option value="">All Departments</option>
+                <option value="CSE">CSE</option>
+                <option value="IT">IT</option>
+                <option value="ECE">ECE</option>
+                <option value="AI&DS">AI&amp;DS</option>
+              </select>
+              <select id="studentSemFilter" class="input">
+                <option value="">All Semesters</option>
+                <option value="1">Semester 1</option>
+                <option value="2">Semester 2</option>
+                <option value="3">Semester 3</option>
+                <option value="4">Semester 4</option>
+                <option value="5">Semester 5</option>
+                <option value="6">Semester 6</option>
+                <option value="7">Semester 7</option>
+                <option value="8">Semester 8</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" id="addStudentBtn">+ Add Student</button>
+          </div>
+
+          <article class="card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Roll No</th>
+                    <th>Full Name</th>
+                    <th>Email</th>
+                    <th>Department</th>
+                    <th>Semester</th>
+                    <th>Courses</th>
+                    <th>Avg %</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="studentsTableBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ==================== 3. COURSES ==================== -->
+        <section id="section-courses" class="page-section">
+          <div class="toolbar card">
+            <div class="filters-row">
+              <input type="search" id="courseSearchInput" class="input" placeholder="Search by course code or name..." />
+            </div>
+            <button class="btn btn-primary" id="addCourseBtn">+ Add Course</button>
+          </div>
+
+          <article class="card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Course Code</th>
+                    <th>Course Name</th>
+                    <th>Credits</th>
+                    <th>Enrolled Students</th>
+                    <th>Average %</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="coursesTableBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ==================== 4. MARKS ==================== -->
+        <section id="section-marks" class="page-section">
+          <div class="toolbar card">
+            <div class="filters-row">
+              <input type="search" id="marksSearchInput" class="input" placeholder="Search student or course..." />
+              <select id="marksCourseFilter" class="input">
+                <option value="">All Courses</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" id="addMarkBtn">+ Add Marks</button>
+          </div>
+
+          <article class="card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Roll No</th>
+                    <th>Student</th>
+                    <th>Course</th>
+                    <th>Score</th>
+                    <th>Percentage</th>
+                    <th>Grade</th>
+                    <th>Status</th>
+                    <th>Exam Date</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="marksTableBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ==================== 5. ANALYTICS ==================== -->
+        <section id="section-analytics" class="page-section">
+          <article class="card">
+            <div class="card-header wrap">
+              <div>
+                <h3>Students Below Performance Threshold</h3>
+                <p class="muted">Filter students whose average percentage falls below your selected target</p>
+              </div>
+              <div class="threshold-controls">
+                <label for="thresholdInput">Threshold (%):</label>
+                <input type="number" id="thresholdInput" class="input input-sm" min="0" max="100" step="1" value="50" />
+                <button class="btn btn-primary" id="applyThresholdBtn">Apply</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Roll No</th>
+                    <th>Student Name</th>
+                    <th>Department</th>
+                    <th>Semester</th>
+                    <th>Courses</th>
+                    <th>Average %</th>
+                    <th>Grade</th>
+                  </tr>
+                </thead>
+                <tbody id="belowThresholdBody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h3>Course-Wise Analytics (Average, Highest, Lowest &amp; Pass %)</h3>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Course Name</th>
+                    <th>Appeared</th>
+                    <th>Avg %</th>
+                    <th>Highest %</th>
+                    <th>Lowest %</th>
+                    <th>Passed</th>
+                    <th>Pass %</th>
+                  </tr>
+                </thead>
+                <tbody id="courseAnalyticsBody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <div class="two-col-grid">
+            <article class="card">
+              <div class="card-header">
+                <h3>Department-Wise Statistics</h3>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Department</th>
+                      <th>Students</th>
+                      <th>Assessments</th>
+                      <th>Avg %</th>
+                      <th>Pass Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody id="deptStatsBody"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <h3>Semester-Wise Performance</h3>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Semester</th>
+                      <th>Students</th>
+                      <th>Assessments</th>
+                      <th>Avg %</th>
+                      <th>Highest %</th>
+                      <th>Lowest %</th>
+                    </tr>
+                  </thead>
+                  <tbody id="semStatsBody"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ==================== 6. REPORTS ==================== -->
+        <section id="section-reports" class="page-section">
+          <div class="toolbar card">
+            <div class="filters-row">
+              <input type="search" id="reportSearchInput" class="input" placeholder="Search student name or roll no..." />
+              <select id="reportDeptFilter" class="input">
+                <option value="">All Departments</option>
+                <option value="CSE">CSE</option>
+                <option value="IT">IT</option>
+                <option value="ECE">ECE</option>
+                <option value="AI&DS">AI&amp;DS</option>
+              </select>
+              <select id="reportSemFilter" class="input">
+                <option value="">All Semesters</option>
+                <option value="3">Semester 3</option>
+                <option value="4">Semester 4</option>
+                <option value="5">Semester 5</option>
+                <option value="6">Semester 6</option>
+              </select>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-secondary" id="exportCsvBtn">Export CSV</button>
+              <button class="btn btn-primary" id="printReportBtn">Print Report</button>
+            </div>
+          </div>
+
+          <div id="reportsList" class="reports-grid"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+  <!-- Student Form Modal -->
+  <div class="modal-backdrop hidden" id="studentModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="studentModalTitle">Add Student</h3>
+        <button class="modal-close" data-close-modal="studentModal">&times;</button>
+      </div>
+      <form id="studentForm" class="modal-body">
+        <input type="hidden" id="studentIdField" />
+        <div class="form-grid">
+          <label>
+            <span>Roll Number *</span>
+            <input type="text" id="studentRollField" class="input" required placeholder="e.g., CS2027025" />
+          </label>
+          <label>
+            <span>Full Name *</span>
+            <input type="text" id="studentNameField" class="input" required placeholder="e.g., Riya Sharma" />
+          </label>
+          <label class="full-span">
+            <span>Email *</span>
+            <input type="email" id="studentEmailField" class="input" required placeholder="e.g., riya.sharma@example.edu" />
+          </label>
+          <label>
+            <span>Department *</span>
+            <select id="studentDeptField" class="input" required>
+              <option value="CSE">CSE</option>
+              <option value="IT">IT</option>
+              <option value="ECE">ECE</option>
+              <option value="AI&DS">AI&amp;DS</option>
+            </select>
+          </label>
+          <label>
+            <span>Semester (1-8) *</span>
+            <input type="number" id="studentSemField" class="input" min="1" max="8" required value="5" />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="studentModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Course Form Modal -->
+  <div class="modal-backdrop hidden" id="courseModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="courseModalTitle">Add Course</h3>
+        <button class="modal-close" data-close-modal="courseModal">&times;</button>
+      </div>
+      <form id="courseForm" class="modal-body">
+        <input type="hidden" id="courseIdField" />
+        <div class="form-grid">
+          <label>
+            <span>Course Code *</span>
+            <input type="text" id="courseCodeField" class="input" required placeholder="e.g., CS307" />
+          </label>
+          <label>
+            <span>Credits (1-10) *</span>
+            <input type="number" id="courseCreditsField" class="input" min="1" max="10" required value="4" />
+          </label>
+          <label class="full-span">
+            <span>Course Name *</span>
+            <input type="text" id="courseNameField" class="input" required placeholder="e.g., Software Engineering" />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="courseModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Course</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Marks Form Modal -->
+  <div class="modal-backdrop hidden" id="marksModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="marksModalTitle">Add Marks</h3>
+        <button class="modal-close" data-close-modal="marksModal">&times;</button>
+      </div>
+      <form id="marksForm" class="modal-body">
+        <input type="hidden" id="markIdField" />
+        <div class="form-grid">
+          <label class="full-span">
+            <span>Student *</span>
+            <select id="markStudentField" class="input" required></select>
+          </label>
+          <label class="full-span">
+            <span>Course *</span>
+            <select id="markCourseField" class="input" required></select>
+          </label>
+          <label>
+            <span>Marks Obtained *</span>
+            <input type="number" id="markObtainedField" class="input" min="0" step="0.01" required />
+          </label>
+          <label>
+            <span>Max Marks *</span>
+            <input type="number" id="markMaxField" class="input" min="1" max="1000" step="0.01" required value="100" />
+          </label>
+          <label>
+            <span>Exam Date *</span>
+            <input type="date" id="markDateField" class="input" required />
+          </label>
+          <div class="preview-box">
+            <span class="muted">Live Preview</span>
+            <strong id="markLivePreview">0% &bull; Grade -</strong>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="marksModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Marks</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Student Profile Modal -->
+  <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="profileModalTitle">Student Academic Profile</h3>
+        <button class="modal-close" data-close-modal="profileModal">&times;</button>
+      </div>
+      <div class="modal-body" id="profileModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="profileModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="confirmModal" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Confirm Deletion</h3>
+        <button class="modal-close" data-close-modal="confirmModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage">Are you sure you want to delete this record?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="confirmModal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
