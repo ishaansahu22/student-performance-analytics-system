@@ -21,6 +21,9 @@ database/*.db
 database/*.sqlite
 database/*.sqlite3
 
+# Private application prep notes (keep local only, do not push to GitHub)
+cognizant_application_materials/
+
 # IDE & OS files
 .vscode/
 .idea/

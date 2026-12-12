@@ -1,0 +1,48 @@
+### Check Health & Database Status
+GET http://127.0.0.1:5000/api/health
+
+### Get Dashboard Summary
+GET http://127.0.0.1:5000/api/dashboard
+
+### Search Students by Name or Roll Number
+GET http://127.0.0.1:5000/api/students?q=Aarav
+
+### Create a New Student
+POST http://127.0.0.1:5000/api/students
+Content-Type: application/json
+
+{
+  "roll_number": "CS2027025",
+  "full_name": "Riya Sharma",
+  "email": "riya.sharma@example.edu",
+  "department": "CSE",
+  "semester": 5
+}
+
+### Get Individual Student Academic Profile
+GET http://127.0.0.1:5000/api/students/1/profile
+
+### Create a New Course
+POST http://127.0.0.1:5000/api/courses
+Content-Type: application/json
+
+{
+  "course_code": "CS307",
+  "course_name": "Software Engineering",
+  "credits": 4
+}
+
+### Add Marks for a Student
+POST http://127.0.0.1:5000/api/marks
+Content-Type: application/json
+
+{
+  "student_id": 1,
+  "course_id": 5,
+  "marks_obtained": 88.5,
+  "max_marks": 100,
+  "exam_date": "2026-12-01"
+}
+
+### Fetch Analytics with Custom Threshold (60%)
+GET http://127.0.0.1:5000/api/analytics?threshold=60&top_n=5
